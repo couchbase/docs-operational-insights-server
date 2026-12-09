@@ -254,15 +254,26 @@ components:
           description: Snapshot timestamp in Unix epoch milliseconds.
 
     Wrong:
-      title: Errors
+      title: Error
       type: object
       description: >
-        Depending on the error, the response contains either an `error` string,
-        or an `errors` array together with a `status`.
+        Returned only when the catalog or collection does not exist.
+      required:
+        - error
       properties:
         error:
           type: string
           description: An error message.
+          x-has-example: true
+          example: "Catalog 'myCatalog' not found."
+
+    Errors:
+      title: Errors
+      type: object
+      required:
+        - errors
+        - status
+      properties:
         errors:
           type: array
           description: An array of errors.
@@ -272,6 +283,8 @@ components:
               code:
                 type: integer
                 description: The error code.
+                x-has-example: true
+                example: 20004
               msg:
                 type: string
                 description: The error message.
@@ -289,7 +302,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     Unauthorized:
       description: >
@@ -298,7 +311,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     Forbidden:
       description: >
@@ -307,7 +320,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     NotFound:
       description: >
@@ -331,7 +344,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     InternalServerError:
       description: >
@@ -340,7 +353,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
   securitySchemes:
     AnalyticsManageAnalyticsAccess:

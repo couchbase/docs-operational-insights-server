@@ -105,7 +105,7 @@ paths:
         - CreateLink: []
       responses:
         "200":
-          $ref: '#/components/responses/Created'
+          $ref: '#/components/responses/OKWithExternalId'
         "400":
           $ref: '#/components/responses/BadRequest'
         "401":
@@ -188,7 +188,7 @@ paths:
         - AlterLink: []
       responses:
         "200":
-          $ref: '#/components/responses/OK'
+          $ref: '#/components/responses/OKWithExternalId'
         "400":
           $ref: '#/components/responses/BadRequest'
         "401":
@@ -1365,15 +1365,27 @@ components:
               If not set, this property is omitted.
 
   Wrong:
-    title: Errors
+    title: Error
     type: object
     description: >
-      Depending on the error, the response contains either an `error` string,
-      or an `errors` array together with a `status`.
+      Returned only when the `type` query parameter of a GET operation is not a known link type,
+      or when a create, edit, or delete operation is refused because a rebalance is in progress.
+    required:
+      - error
     properties:
       error:
         type: string
         description: An error message.
+        x-has-example: true
+        example: "Unknown 'type': bogus"
+
+  Errors:
+    title: Errors
+    type: object
+    required:
+      - errors
+      - status
+    properties:
       errors:
         type: array
         description: An array of errors.
@@ -1383,6 +1395,8 @@ components:
             code:
               type: integer
               description: The error code.
+              x-has-example: true
+              example: 20004
             msg:
               type: string
               description: The error message.
@@ -1396,13 +1410,14 @@ components:
   OK:
     description: The operation was successful.
 
-  Created:
+  OKWithExternalId:
     description: >
       The operation was successful.
 
 
-      For an S3 link created with `roleArn` but without `externalId`,
-      returns an object containing the generated `externalId`.
+      For an S3 link that uses `roleArn`, returns an object containing the `externalId`:
+      the one given in the request or, if none was given, the link's existing one (when editing)
+      or a generated one.
       Otherwise, there is no response body.
     content:
       application/json:
@@ -1411,7 +1426,9 @@ components:
           properties:
             externalId:
               type: string
-              description: The external ID generated for cross-account role assumption.
+              description: >
+                The external ID for cross-account role assumption:
+                the one given in the request, the link's existing one, or a generated one.
               x-has-example: true
               example: f2f327c1-70ed-4e14-82ac-21f6e56b4743
 
@@ -1422,7 +1439,7 @@ components:
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          $ref: "#/components/schemas/Errors"
 
   Forbidden:
     description: >
@@ -1431,7 +1448,7 @@ components:
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          $ref: "#/components/schemas/Errors"
 
   NotFound:
     description: >
@@ -1447,19 +1464,31 @@ components:
     description: >
       Service unavailable.
       The service is not in the ACTIVE state, or, for create, edit, and delete operations, a rebalance is in progress.
+
+
+      A rebalance in progress returns an object containing an `error` string;
+      otherwise, returns an object containing an `errors` array.
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          oneOf:
+            - $ref: "#/components/schemas/Errors"
+            - $ref: "#/components/schemas/Wrong"
 
   BadRequest:
     description: >
       Bad request.
       A parameter has an incorrect value.
+
+
+      An unknown `type` query parameter on a GET operation returns an object containing an `error` string;
+      otherwise, returns an object containing an `errors` array.
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          oneOf:
+            - $ref: "#/components/schemas/Errors"
+            - $ref: "#/components/schemas/Wrong"
 
   InternalServerError:
     description: >
@@ -1468,7 +1497,7 @@ components:
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          $ref: "#/components/schemas/Errors"
 
  securitySchemes:
   AnalyticsManage:

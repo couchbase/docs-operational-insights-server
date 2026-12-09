@@ -58,6 +58,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
     get:
       operationId: get_service
       summary: Read-Only Request
@@ -81,6 +83,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/v1/request/status/{request_id}/{job_id}:
     get:
@@ -308,9 +312,9 @@ components:
         description: |-
           The level of query profiling.
 
-          * `counts`: No profile is included in the query response.
           * `timings`: The query profile, including operator timings, is included in the query response.
-          * `off`: Profiling is disabled.
+          * `counts` or `off`: No profile is included in the query response.
+            The two values currently behave the same.
         enum:
           - counts
           - timings
@@ -773,6 +777,15 @@ components:
       Not found.
       The specified request ID or job ID does not exist, or the result has expired.
 
+  ServiceUnavailable:
+    description: >
+      Service unavailable.
+      The service is not in the ACTIVE state, or the node is restarting or cannot reach the cluster controller.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Responses"
+
  securitySchemes:
   AnalyticsManageAnalyticsAccess:
     type: http
@@ -783,5 +796,4 @@ components:
       * Full Admin
       * Cluster Admin
       * Operational Insights Admin
-      * Operational Insights Access
       * Operational Insights Access

@@ -256,12 +256,12 @@ components:
             description: |
               If `true`, allows `blobStorageBucket`, `blobStoragePrefix`, and `blobStorageRegion` to be changed
               after the cluster has been initialized, to relocate the cluster's data.
-              The change is refused unless the service is stopped on every node,
+              The change is refused unless, on every node, the service is stopped or is in the UNUSABLE state,
               and unless the new location holds a copy of this cluster's data.
               Cannot be combined with `skipValidation`.
 
               The response includes warning 21993 when the location is changed,
-              or warning 21992 when no locked setting was changed.
+              or warning 21992 when no locked setting was changed or the cluster has not been initialized yet.
 
               **Warning:** If the new location does not hold a complete copy of this cluster's data,
               the data will appear lost when the service next starts.

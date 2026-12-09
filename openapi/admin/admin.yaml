@@ -551,11 +551,6 @@ components:
               description: The name of the link.
               x-has-example: true
               example: Local
-            scope:
-              type: string
-              description: >
-                The scope of the link, in canonical form.
-                Only present for a link that is defined in a scope.
             status:
               type: string
               description: The status of the scope.
@@ -934,6 +929,32 @@ components:
         x-has-example: true
         example: 2
 
+  Errors:
+    type: object
+    required:
+      - errors
+      - status
+    properties:
+      errors:
+        type: array
+        description: An array of errors.
+        items:
+          type: object
+          properties:
+            code:
+              type: integer
+              description: The error code.
+              x-has-example: true
+              example: 20004
+            msg:
+              type: string
+              description: The error message.
+      status:
+        type: string
+        description: The status of the request.
+        enum:
+          - errors
+
  responses:
   Unauthorized:
     description: >
@@ -946,7 +967,7 @@ components:
     content:
       application/json:
         schema:
-          type: object
+          $ref: "#/components/schemas/Errors"
 
   Forbidden:
     description: >
@@ -958,7 +979,7 @@ components:
     content:
       application/json:
         schema:
-          type: object
+          $ref: "#/components/schemas/Errors"
 
   NotFound:
     description: >
