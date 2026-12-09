@@ -55,8 +55,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Loggers'
+        "400":
+          $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
     put:
       operationId: put_loggers
       summary: Modify Logger Levels
@@ -78,6 +82,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
     delete:
       operationId: delete_loggers
       summary: Reset All Loggers
@@ -89,8 +95,12 @@ paths:
       responses:
         "200":
           $ref: '#/components/responses/OK'
+        "400":
+          $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/cluster/logging/all:
     get:
@@ -111,8 +121,12 @@ paths:
                 org.apache.hyracks
                 org.apache.asterix
                 com.couchbase.analytics
+        "400":
+          $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/cluster/logging/{logger}:
     parameters:
@@ -135,6 +149,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
     put:
       operationId: put_logger
       summary: Modify Logger Level
@@ -156,6 +172,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
     delete:
       operationId: delete_logger
       summary: Reset Logger Level
@@ -171,6 +189,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
 components:
  parameters:
@@ -218,11 +238,26 @@ components:
   Errors:
     type: object
     required:
-      - error
+      - errors
+      - status
     properties:
-      error:
+      errors:
+        type: array
+        description: An array of errors.
+        items:
+          type: object
+          properties:
+            code:
+              type: integer
+              description: The error code.
+            msg:
+              type: string
+              description: The error message.
+      status:
         type: string
-        description: An error message.
+        description: The status of the request.
+        enum:
+          - errors
 
  responses:
   OK:
@@ -231,7 +266,8 @@ components:
   BadRequest:
     description: >
       Bad request.
-      The request was malformed, the level was invalid, or an attempt was made to modify the root logger.
+      The request was malformed, the level was invalid, an attempt was made to modify the root logger,
+      or the loggers could not be read or reset.
     content:
       application/json:
         schema:
@@ -245,6 +281,15 @@ components:
       application/json:
         schema:
           type: object
+
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role.
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Errors'
 
  securitySchemes:
   AnalyticsManage:

@@ -35,14 +35,28 @@ paths:
     delete:
       operationId: cancel_request
       summary: Request Cancellation
-      description: Cancels an active request.
+      description: >
+        Cancels an active request.
+        Identify the request by `request_id` or by `client_context_id`.
+        If both are given, `request_id` is used.
       parameters:
-        - name: client_context_id
+        - name: request_id
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Identifier passed by the client that is used to identify an active request to be cancelled.
+            format: uuid
+          description: >
+            The unique identifier of the request to be cancelled, as returned in the `uuid` field of the request.
+            Required if `client_context_id` is not given.
+        - name: client_context_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: >
+            Identifier passed by the client that is used to identify an active request to be cancelled.
+            Required if `request_id` is not given.
       security:
         - AnalyticsManageAnalyticsAccess: []
       responses:
@@ -52,17 +66,27 @@ paths:
         "400":
           description: >
             Bad request.
-            Incorrect parameter or missing value.
+            Neither `request_id` nor `client_context_id` was given.
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          description: >
+            Forbidden.
+            The user does not have the required role, or the request cannot be cancelled.
         "404":
           description: >
             Not found.
             The path may be incorrect, or there is no active request with the specified identifier.
+        "500":
+          description: >
+            Internal Server Error.
+            An unexpected error occurred while cancelling the request.
     get:
       operationId: return_active_requests
       summary: Active Requests
       description: Gets a list of the requests that are running.
+      parameters:
+        - $ref: '#/components/parameters/Redact'
       security:
         - AnalyticsManageAnalyticsAccess: []
       responses:
@@ -78,6 +102,8 @@ paths:
                   $ref: "#/components/schemas/Request"
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -86,6 +112,8 @@ paths:
       operationId: completed_requests
       summary: Completed Requests
       description: Gets a list of all completed requests.
+      parameters:
+        - $ref: '#/components/parameters/Redact'
       security:
         - AnalyticsManageAnalyticsAccess: []
       responses:
@@ -100,6 +128,8 @@ paths:
                   $ref: "#/components/schemas/Request"
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -110,6 +140,8 @@ paths:
       description: >
         Gets a list of all open requests. Open requests include the active requests and the completed `async` requests
         until they are explicitly discarded or reach their TTL.
+      parameters:
+        - $ref: '#/components/parameters/Redact'
       security:
         - AnalyticsManageAnalyticsAccess: []
       responses:
@@ -124,6 +156,8 @@ paths:
                   $ref: "#/components/schemas/Request"
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -145,6 +179,8 @@ paths:
                 $ref: "#/components/schemas/Status"
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -166,6 +202,8 @@ paths:
                 type: object
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -187,8 +225,14 @@ paths:
                 type: object
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "500":
+          description: >
+            Internal Server Error.
+            The node could not be restarted.
 
   /api/v1/status/ingestion:
     get:
@@ -208,6 +252,8 @@ paths:
                 $ref: "#/components/schemas/Ingestion"
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -227,14 +273,38 @@ paths:
         "204":
           description: >
             The node is healthy.
+
+
+            This is the default status code.
+            It can be changed with the `healthCheckStatusCodeNormal` service configuration parameter.
         "503":
           description: >
             The node is being removed from the cluster.
+
+
+            This is the default status code.
+            It can be changed with the `healthCheckStatusCodeEjecting` service configuration parameter.
         "404":
           description: >
             The supplied cluster UUID does not match.
+        "500":
+          description: >
+            Internal Server Error.
+            The health of the node could not be determined.
 
 components:
+ parameters:
+  Redact:
+    name: redact
+    in: query
+    required: false
+    schema:
+      type: boolean
+      default: false
+    description: >
+      If `true`, the statement, plan, and error of each request are marked as user data,
+      so that they can be removed when logs are redacted.
+
  schemas:
   Status:
     description: An object giving information about the status of the service.
@@ -254,6 +324,11 @@ components:
         description: The ID of the cluster controller node.
         x-has-example: true
         example: 86586a966202b5aa4aed31633f330aba
+      ccNodeName:
+        type: string
+        description: The name or IP address of the cluster controller node, including the cluster administration port.
+        x-has-example: true
+        example: 192.168.8.101:8091
       nodeConfigUri:
         type: string
         description: The path of the Node Configuration REST API.
@@ -289,9 +364,12 @@ components:
       state:
         type: string
         enum:
-          - ACTIVE
           - UNUSABLE
+          - PENDING
+          - RECOVERING
+          - ACTIVE
           - SHUTTING_DOWN
+          - REBALANCE_REQUIRED
         description: The state of the service.
         x-has-example: true
         example: ACTIVE
@@ -332,6 +410,26 @@ components:
               description: The name or IP address of the node, including the cluster administration port.
               x-has-example: true
               example: 192.168.8.101:8091
+            alternateAddress:
+              type: object
+              description: >
+                The external alternate address of the node.
+                Only present if an alternate address is configured for the node, with an alternate port for the service.
+              properties:
+                apiBase:
+                  type: string
+                  description: >
+                    The URI scheme, alternate host, and alternate port for HTTP access to Operational Insights REST APIs on this node.
+                    Only present if an alternate HTTP port is configured.
+                  x-has-example: true
+                  example: http://203.0.113.10:8095
+                apiBaseHttps:
+                  type: string
+                  description: >
+                    The URI scheme, alternate host, and alternate port for secure HTTPS access to Operational Insights REST APIs on this node.
+                    Only present if an alternate HTTPS port is configured.
+                  x-has-example: true
+                  example: https://203.0.113.10:18095
 
   StatusPartitions:
           type: object
@@ -453,6 +551,11 @@ components:
               description: The name of the link.
               x-has-example: true
               example: Local
+            scope:
+              type: string
+              description: >
+                The scope of the link, in canonical form.
+                Only present for a link that is defined in a scope.
             status:
               type: string
               description: The status of the scope.
@@ -494,30 +597,39 @@ components:
                     maximum: 1
                     x-has-example: true
                     example: 0
+                  itemsRemaining:
+                    type: integer
+                    description: >
+                      The estimated number of items still to be ingested.
+                      Only displayed for collections that are being ingested from the start and are not fully ingested.
+                    x-has-example: true
+                    example: 48700
                   timeLag:
                     type: integer
                     description: >
                       The estimated time that the ingestion lags behind the Data service, in milliseconds.
-                      Only displayed for collections that are not fully ingested.
+                      Only displayed for collections that are being ingested from the start and are not fully ingested.
                     x-has-example: true
                     example: 9744
-                  itemsProcessed:
+                  mutationsPerSecond:
                     type: integer
-                    description: >
-                      The number of items ingested since last connect; that is, the total number of mutations and deletions processed.
-                      Only displayed for collections that are not fully ingested.
-
-
-                      Note that this value is reset on connect, so it may appear to get smaller.
+                    description: The rate at which mutations are being ingested, in mutations per second.
                     x-has-example: true
-                    example: 12301
-                  seqnoAdvances:
+                    example: 5000
+                  seqnoLag:
                     type: integer
                     description: >
-                      The change in sequence number (seqno) since last connect.
-                      Only displayed for collections that are not fully ingested.
+                      The total sequence number (seqno) lag behind the Data service, summed over all vBuckets.
+                      A value of 0 means that the collections are fully ingested.
                     x-has-example: true
                     example: 61
+                  itemsQueued:
+                    type: integer
+                    description: >
+                      The number of items queued by the Data service that have not yet been sent for ingestion.
+                      Only displayed when greater than 0.
+                    x-has-example: true
+                    example: 120
                   scopes:
                     type: array
                     description: An array of objects, each one giving information about a single scope.
@@ -553,6 +665,16 @@ components:
                                 description: The name of the collection.
                                 x-has-example: true
                                 example: route
+                              itemsProcessed:
+                                type: integer
+                                description: >
+                                  The number of items ingested into this collection since last connect;
+                                  that is, the total number of mutations and deletions processed.
+
+
+                                  Note that this value is reset on connect, so it may appear to get smaller.
+                                x-has-example: true
+                                example: 12301
 
   Mutations:
     description: An object containing one or more nested scope objects, one for each available scope.
@@ -821,6 +943,18 @@ components:
 
       Returns an object containing an error message.
       Refer to [Error Codes](/server/7.6/analytics/error-codes.html).
+    content:
+      application/json:
+        schema:
+          type: object
+
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role.
+
+
+      Returns an object containing an error message.
     content:
       application/json:
         schema:

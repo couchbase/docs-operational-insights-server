@@ -56,6 +56,8 @@ paths:
                   $ref: "#/components/schemas/CatalogEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -87,6 +89,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -121,6 +125,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -157,6 +163,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -248,12 +256,30 @@ components:
     Wrong:
       title: Errors
       type: object
-      required:
-        - error
+      description: >
+        Depending on the error, the response contains either an `error` string,
+        or an `errors` array together with a `status`.
       properties:
         error:
           type: string
           description: An error message.
+        errors:
+          type: array
+          description: An array of errors.
+          items:
+            type: object
+            properties:
+              code:
+                type: integer
+                description: The error code.
+              msg:
+                type: string
+                description: The error message.
+        status:
+          type: string
+          description: The status of the request.
+          enum:
+            - errors
 
   responses:
     BadRequest:
@@ -274,14 +300,29 @@ components:
           schema:
             $ref: "#/components/schemas/Wrong"
 
-    NotFound:
+    Forbidden:
       description: >
-        Not found.
-        The path may be incorrect, or the catalog/collection does not exist.
+        Forbidden.
+        The user does not have the required role.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Wrong"
+
+    NotFound:
+      description: >
+        Not found.
+        The path may be incorrect, or the catalog/collection does not exist.
+        If the catalog or collection does not exist, returns an object containing an error message.
+        If the path is incorrect, returns the plain text `Not Found`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Wrong"
+        text/plain:
+          schema:
+            type: string
+            example: Not Found
 
     ServiceUnavailable:
       description: >

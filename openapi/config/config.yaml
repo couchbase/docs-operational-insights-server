@@ -48,6 +48,10 @@ paths:
                 $ref: '#/components/schemas/Service'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
     put:
       operationId: put_service
       summary: Modify Service-Level Parameters
@@ -56,6 +60,7 @@ paths:
 
         IMPORTANT: For the configuration changes to take effect,
         you must restart the service using the [Service Restart API][1].
+        The exception is `compilerQueryPlanCacheCapacity`, which takes effect immediately.
 
         [1]: ../analytics-rest-admin/index.html#operation/restart_service
       requestBody:
@@ -76,6 +81,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/config/node:
     get:
@@ -95,6 +102,10 @@ paths:
                 $ref: '#/components/schemas/Node'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
     put:
       operationId: put_node
       summary: Modify Node-Specific Parameters
@@ -125,6 +136,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
 components:
  schemas:
@@ -168,6 +181,15 @@ components:
         format: int64
         x-has-default: true
         default: 100000
+      analyticsHttpBufferAllocator:
+        description: The buffer allocator used for the connections of the HTTP servers.
+        type: string
+        enum:
+          - pooled
+          - unpooled
+          - adaptive
+        x-has-default: true
+        default: pooled
       analyticsHttpRequestQueueSize:
         description: The maximum number of HTTP requests to queue pending ability to execute.
         type: integer
@@ -180,6 +202,34 @@ components:
         format: int32
         x-has-default: true
         default: 16
+      authHandshakeMaxPending:
+        description: >
+          The maximum number of connections to the inter-node ports that may be awaiting authentication at once.
+          Further connections are closed until one completes.
+        type: integer
+        format: int32
+        minimum: 1
+        x-has-default: true
+        default: 128
+      authHandshakeMaxPendingPerSource:
+        description: >
+          The maximum number of connections to the inter-node ports from any one address that may be awaiting
+          authentication at once, so that a single source cannot hold every pending slot.
+        type: integer
+        format: int32
+        minimum: 1
+        x-has-default: true
+        default: 16
+      authHandshakeTimeoutSeconds:
+        description: >
+          How long (in seconds) a node connecting to one of the inter-node ports has to complete each stage of the
+          connection handshake (TLS, when enabled, then presenting its credentials) before the connection is closed.
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 300
+        x-has-default: true
+        default: 5
       authorizationCacheTtlSeconds:
         description: How long (in seconds) to cache user authorizations before checking with the authorization provider.
         type: integer
@@ -414,9 +464,15 @@ components:
         default: -1
       cloudStorageS3ParallelDownloaderClientType:
         description: >
-          The S3 client type used for parallel downloads. Defaults to `crt` when no custom endpoint is
-          configured, and `java` otherwise (computed at startup).
+          The S3 client type used for parallel downloads.
+          This parameter follows the cluster-level `blobStorageS3DownloaderClientType` setting
+          (refer to the Settings REST API).
+          If that setting is not given, `crt` is used, or `async` if custom CA certificates are configured.
         type: string
+        enum:
+          - crt
+          - async
+          - sync
         x-has-default: false
       cloudStorageS3UseRoundRobinDnsResolver:
         description: Enable round-robin DNS resolver for the S3 client.
@@ -1319,12 +1375,13 @@ components:
         default: DEBUG
       traceCategories:
         description: |-
-          A comma-separated list of trace categories to enable for diagnostic tracing.
-          The default is undefined (null — no categories enabled).
-        type: string
-        nullable: true
-        x-has-default: false
-        default: null
+          The trace categories to enable for diagnostic tracing.
+          The default is an empty list: no categories are enabled.
+        type: array
+        items:
+          type: string
+        x-has-default: true
+        default: []
       txnDatasetCheckpointInterval:
         description: The interval (in seconds) after which an Analytics collection is considered idle and persisted to disk.
         type: integer
@@ -1409,11 +1466,30 @@ components:
   Errors:
     type: object
     required:
-      - error
+      - errors
+      - status
     properties:
-      error:
+      errors:
+        type: array
+        description: An array of errors.
+        items:
+          type: object
+          properties:
+            code:
+              type: integer
+              description: The error code.
+              x-has-example: true
+              example: 21008
+            msg:
+              type: string
+              description: The error message.
+              x-has-example: true
+              example: "Invalid value for parameter 'compilerParallelism': abc"
+      status:
         type: string
-        description: An error message.
+        description: The status of the request.
+        enum:
+          - errors
 
  responses:
   OK:
@@ -1422,7 +1498,7 @@ components:
   BadRequest:
     description: >
       Bad request.
-      Unknown parameter or incorrect value.
+      Unknown parameter or incorrect value, or no parameters were specified.
     content:
       application/json:
         schema:
@@ -1439,6 +1515,24 @@ components:
       application/json:
         schema:
           type: object
+
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Errors"
+
+  InternalServerError:
+    description: >
+      Internal Server Error.
+      The configuration could not be read.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Errors"
 
  securitySchemes:
   AnalyticsManage:

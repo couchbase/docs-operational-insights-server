@@ -37,7 +37,7 @@ paths:
       operationId: get_settings
       summary: View Operational Insights Settings
       description: >
-        Retrieves cluster-level Analytics settings.
+        Retrieves cluster-level Operational Insights settings.
       security:
         - ClusterRead: []
       responses:
@@ -45,16 +45,22 @@ paths:
           $ref: '#/components/responses/OK'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: post_settings
       summary: Modify Operational Insights Settings
       description: >
-        Sets cluster-level Analytics settings.
+        Sets cluster-level Operational Insights settings.
+
+
+        Once the cluster has been initialized, `blobStorageScheme` and `numStoragePartitions` cannot be changed,
+        and `blobStorageBucket`, `blobStoragePrefix`, and `blobStorageRegion` can only be changed with `forceUnsafe`.
       requestBody:
         content:
           application/x-www-form-urlencoded:
             schema:
-              $ref: "#/components/schemas/Settings"
+              $ref: "#/components/schemas/SettingsRequest"
       security:
         - ClusterWrite: []
       responses:
@@ -64,6 +70,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
 
 components:
  schemas:
@@ -98,7 +106,8 @@ components:
       blobStoragePrefix:
         type: string
         description: |
-          Optional. The path prefix within the bucket (S3) or container (Azure Blob Storage) where Operational Insights will store its data. If not specified, the data is stored in the root of the bucket /
+          Optional. The path prefix within the bucket (S3) or container (Azure Blob Storage) where Operational Insights will store its data. If not specified, the data is stored in the root of the bucket.
+          A trailing `/` is added to the prefix if it does not end with one.
         x-has-example: true
         example: analytics-data/
       blobStorageAnonymousAuth:
@@ -195,6 +204,24 @@ components:
           - when_supported
         x-has-example: true
         example: when_required
+      blobStorageS3DownloaderClientType:
+        type: string
+        description: |
+          Applies only when `blobStorageScheme` is `s3`.
+          The S3 client used to download data in parallel. Supported values:
+          - `crt` — the AWS Common Runtime client.
+          - `async` — the asynchronous Java client.
+          - `sync` — the synchronous Java client.
+
+          If not specified, `crt` is used, or `async` if `blobStorageCertificates` is set.
+          `crt` cannot be combined with `blobStorageCertificates`.
+          This setting can be changed after the cluster has been initialized.
+        enum:
+          - crt
+          - async
+          - sync
+        x-has-example: true
+        example: async
       blobStorageAzureClientId:
         type: string
         description: |
@@ -210,18 +237,40 @@ components:
         description: Specifies the number of partitions that will be used when storing the data in the blob storage bucket.
         x-has-example: true
         example: 128
-      skipValidation:
-        type: boolean
-        description: |
-          If `true`, skips validation of the supplied settings, including the connectivity test against the
-          configured blob storage. Intended for advanced or automated provisioning scenarios; in normal use
-          the settings are validated before being applied.
-        x-has-example: true
-        example: false
+
+  SettingsRequest:
+    allOf:
+      - $ref: "#/components/schemas/Settings"
+      - type: object
+        properties:
+          skipValidation:
+            type: boolean
+            description: |
+              If `true`, skips validation of the supplied settings, including the connectivity test against the
+              configured blob storage. Intended for advanced or automated provisioning scenarios; in normal use
+              the settings are validated before being applied.
+            x-has-example: true
+            example: false
+          forceUnsafe:
+            type: boolean
+            description: |
+              If `true`, allows `blobStorageBucket`, `blobStoragePrefix`, and `blobStorageRegion` to be changed
+              after the cluster has been initialized, to relocate the cluster's data.
+              The change is refused unless the service is stopped on every node,
+              and unless the new location holds a copy of this cluster's data.
+              Cannot be combined with `skipValidation`.
+
+              The response includes warning 21993 when the location is changed,
+              or warning 21992 when no locked setting was changed.
+
+              **Warning:** If the new location does not hold a complete copy of this cluster's data,
+              the data will appear lost when the service next starts.
+            x-has-example: true
+            example: false
 
   SettingsResponse:
     description: |
-      The current cluster-level Analytics settings.
+      The current cluster-level Operational Insights settings.
       `blobStorageSecretAccessKey` is masked as `***` when present.
       The `warnings` array is included on modify operations that produce non-fatal warnings (for example, when SSL verification is disabled or an insecure HTTP endpoint is configured).
     allOf:
@@ -275,6 +324,11 @@ components:
       application/json:
         schema:
           type: object
+
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role.
 
  securitySchemes:
   ClusterRead:
