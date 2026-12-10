@@ -56,6 +56,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
     get:
       operationId: get_service
       summary: Read-Only Request
@@ -77,6 +81,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         "401":
           $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/v1/request/status/{request_id}/{job_id}:
     get:
@@ -96,6 +104,8 @@ paths:
           $ref: '#/components/responses/BadRequestStatusResult'
         "401":
           $ref: '#/components/responses/UnauthorizedStatusResult'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
 
@@ -117,6 +127,8 @@ paths:
           $ref: '#/components/responses/BadRequestStatusResult'
         "401":
           $ref: '#/components/responses/UnauthorizedStatusResult'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
     delete:
@@ -136,8 +148,14 @@ paths:
           $ref: '#/components/responses/BadRequestStatusResult'
         "401":
           $ref: '#/components/responses/UnauthorizedStatusResult'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "500":
+          description: >
+            Internal Server Error.
+            The result could not be discarded.
 
 components:
 
@@ -273,7 +291,7 @@ components:
         type: boolean
         description: If `true`, the optimized logical plan is included in the query response.
         x-has-default: true
-        default: true
+        default: false
       expression-tree:
         type: boolean
         description: If `true`, the expression tree is included in the query response.
@@ -287,6 +305,27 @@ components:
       job:
         type: boolean
         description: If `true`, the job details are included in the query response.
+        x-has-default: true
+        default: false
+      profile:
+        type: string
+        description: |-
+          The level of query profiling.
+
+          * `timings`: The query profile, including operator timings, is included in the query response.
+          * `counts` or `off`: No profile is included in the query response.
+            The two values currently behave the same.
+        enum:
+          - counts
+          - timings
+          - "off"
+        x-has-default: true
+        default: counts
+      skip-plan-cache:
+        type: boolean
+        description: >
+          If `true`, the query plan cache is not used for this request:
+          the statement is compiled, and its plan is neither taken from nor added to the cache.
         x-has-default: true
         default: false
       max-warnings:
@@ -387,6 +426,14 @@ components:
         properties:
           plans:
             $ref: "#/components/schemas/ResponsesLocalPlans"
+          cachedPlan:
+            type: boolean
+            description: Indicates whether the query plan was taken from the query plan cache.
+          profile:
+            type: object
+            description: >
+              The query profile.
+              Present only when the `profile` parameter is `timings`.
           metrics:
             $ref: "#/components/schemas/ResponsesLocalYardsticks"
           statements:
@@ -719,10 +766,25 @@ components:
       Unauthorized.
       The user name or password may be incorrect.
 
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role,
+      or the request was submitted by another user.
+
   NotFound:
     description: >
       Not found.
       The specified request ID or job ID does not exist, or the result has expired.
+
+  ServiceUnavailable:
+    description: >
+      Service unavailable.
+      The service is not in the ACTIVE state, or the node is restarting or cannot reach the cluster controller.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Responses"
 
  securitySchemes:
   AnalyticsManageAnalyticsAccess:

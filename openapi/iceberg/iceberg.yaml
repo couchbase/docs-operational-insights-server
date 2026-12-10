@@ -56,6 +56,8 @@ paths:
                   $ref: "#/components/schemas/CatalogEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -87,6 +89,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -121,6 +125,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -157,6 +163,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -246,14 +254,45 @@ components:
           description: Snapshot timestamp in Unix epoch milliseconds.
 
     Wrong:
-      title: Errors
+      title: Error
       type: object
+      description: >
+        Returned only when the catalog or collection does not exist.
       required:
         - error
       properties:
         error:
           type: string
           description: An error message.
+          x-has-example: true
+          example: "Catalog 'myCatalog' not found."
+
+    Errors:
+      title: Errors
+      type: object
+      required:
+        - errors
+        - status
+      properties:
+        errors:
+          type: array
+          description: An array of errors.
+          items:
+            type: object
+            properties:
+              code:
+                type: integer
+                description: The error code.
+                x-has-example: true
+                example: 20004
+              msg:
+                type: string
+                description: The error message.
+        status:
+          type: string
+          description: The status of the request.
+          enum:
+            - errors
 
   responses:
     BadRequest:
@@ -263,7 +302,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     Unauthorized:
       description: >
@@ -272,16 +311,31 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
+
+    Forbidden:
+      description: >
+        Forbidden.
+        The user does not have the required role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Errors"
 
     NotFound:
       description: >
         Not found.
         The path may be incorrect, or the catalog/collection does not exist.
+        If the catalog or collection does not exist, returns an object containing an error message.
+        If the path is incorrect, returns the plain text `Not Found`.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Wrong"
+        text/plain:
+          schema:
+            type: string
+            example: Not Found
 
     ServiceUnavailable:
       description: >
@@ -290,7 +344,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
     InternalServerError:
       description: >
@@ -299,7 +353,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Wrong"
+            $ref: "#/components/schemas/Errors"
 
   securitySchemes:
     AnalyticsManageAnalyticsAccess:

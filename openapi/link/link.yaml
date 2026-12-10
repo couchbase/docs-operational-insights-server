@@ -65,8 +65,14 @@ paths:
                   $ref: '#/components/schemas/ResponseAll'
         "400":
           $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "500":
           $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/link/{name}:
     post:
       operationId: post_link
@@ -99,11 +105,17 @@ paths:
         - CreateLink: []
       responses:
         "200":
-          $ref: '#/components/responses/OK'
+          $ref: '#/components/responses/OKWithExternalId'
         "400":
           $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "500":
           $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
     get:
       operationId: get_link
       summary: Query Link
@@ -133,8 +145,16 @@ paths:
                   $ref: '#/components/schemas/ResponseAll'
         "400":
           $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
         "500":
           $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
     put:
       operationId: put_link
       summary: Edit Link
@@ -168,11 +188,17 @@ paths:
         - AlterLink: []
       responses:
         "200":
-          $ref: '#/components/responses/OK'
+          $ref: '#/components/responses/OKWithExternalId'
         "400":
           $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "500":
           $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
     delete:
       operationId: delete_link
       summary: Delete Link
@@ -192,8 +218,14 @@ paths:
           $ref: '#/components/responses/OK'
         "400":
           $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
         "500":
           $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
 
 components:
  parameters:
@@ -681,11 +713,11 @@ components:
     title: HTTP Specific Request
     type: object
     properties:
-      # endpoint is not currently settable via the create/alter API (it is not collected as a
-      # request parameter, so it is silently ignored); see MB-72370.
-      # endpoint:
-      #   type: string
-      #   description: The endpoint URI of the HTTP service.
+      endpoint:
+        type: string
+        description: >
+          For HTTP links only.
+          The endpoint URI of the HTTP service.
       username:
         type: string
         description: >
@@ -1282,95 +1314,181 @@ components:
         properties:
           bearerToken:
             type: string
-            nullable: true
             description: >
               The bearer token.
               This is redacted for the sake of security.
-              If not set, this property returns `null`.
+              If not set, this property is omitted.
             x-has-example: true
             example: <redacted sensitive entry>
-          # endpoint cannot currently be set via the API, so it is always null in responses; see MB-72370.
-          # endpoint:
-          #   type: string
-          #   nullable: true
-          #   description: >
-          #     The endpoint URI of the HTTP service.
-          #     If not set, this property returns `null`.
-          #   x-has-example: true
-          #   example: https://my.endpoint.uri
+          endpoint:
+            type: string
+            description: >
+              The endpoint URI of the HTTP service.
+              If not set, this property is omitted.
+            x-has-example: true
+            example: https://my.endpoint.uri
           oauthAllowedScopes:
             type: string
-            nullable: true
             description: >
               The allowed OAuth2 scopes.
-              If not set, this property returns `null`.
-            x-has-example: false
-            example: null
+              If not set, this property is omitted.
           oauthClientId:
             type: string
-            nullable: true
             description: >
               The OAuth2 client ID.
-              If not set, this property returns `null`.
-            x-has-example: false
-            example: null
+              If not set, this property is omitted.
           oauthClientSecret:
             type: string
-            nullable: true
             description: >
               The OAuth2 client secret.
               This is redacted for the sake of security.
-              If not set, this property returns `null`.
+              If not set, this property is omitted.
             x-has-example: true
             example: <redacted sensitive entry>
           oauthTokenUri:
             type: string
-            nullable: true
             description: >
               The OAuth2 token URI.
-              If not set, this property returns `null`.
-            x-has-example: false
-            example: null
+              If not set, this property is omitted.
           password:
             type: string
-            nullable: true
             description: >
               The password used for basic authentication.
               This is redacted for the sake of security.
-              If not set, this property returns `null`.
+              If not set, this property is omitted.
             x-has-example: true
             example: <redacted sensitive entry>
           username:
             type: string
-            nullable: true
             description: >
               The username used for basic authentication.
-              If not set, this property returns `null`.
-            x-has-example: false
-            example: null
+              If not set, this property is omitted.
 
   Wrong:
-    title: Errors
+    title: Error
     type: object
+    description: >
+      Returned only when the `type` query parameter of a GET operation is not a known link type,
+      or when a create, edit, or delete operation is refused because a rebalance is in progress.
     required:
       - error
     properties:
       error:
         type: string
         description: An error message.
+        x-has-example: true
+        example: "Unknown 'type': bogus"
+
+  Errors:
+    title: Errors
+    type: object
+    required:
+      - errors
+      - status
+    properties:
+      errors:
+        type: array
+        description: An array of errors.
+        items:
+          type: object
+          properties:
+            code:
+              type: integer
+              description: The error code.
+              x-has-example: true
+              example: 20004
+            msg:
+              type: string
+              description: The error message.
+      status:
+        type: string
+        description: The status of the request.
+        enum:
+          - errors
 
  responses:
   OK:
     description: The operation was successful.
 
+  OKWithExternalId:
+    description: >
+      The operation was successful.
+
+
+      For an S3 link that uses `roleArn`, returns an object containing the `externalId`:
+      the one given in the request or, if none was given, the link's existing one (when editing)
+      or a generated one.
+      Otherwise, there is no response body.
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            externalId:
+              type: string
+              description: >
+                The external ID for cross-account role assumption:
+                the one given in the request, the link's existing one, or a generated one.
+              x-has-example: true
+              example: f2f327c1-70ed-4e14-82ac-21f6e56b4743
+
+  Unauthorized:
+    description: >
+      Unauthorized.
+      The user name or password may be incorrect.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Errors"
+
+  Forbidden:
+    description: >
+      Forbidden.
+      The user does not have the required role or privilege.
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/Errors"
+
+  NotFound:
+    description: >
+      Not found.
+      The link does not exist.
+    content:
+      text/plain:
+        schema:
+          type: string
+          example: Not Found
+
+  ServiceUnavailable:
+    description: >
+      Service unavailable.
+      The service is not in the ACTIVE state, or, for create, edit, and delete operations, a rebalance is in progress.
+
+
+      A rebalance in progress returns an object containing an `error` string;
+      otherwise, returns an object containing an `errors` array.
+    content:
+      application/json:
+        schema:
+          oneOf:
+            - $ref: "#/components/schemas/Errors"
+            - $ref: "#/components/schemas/Wrong"
+
   BadRequest:
     description: >
       Bad request.
       A parameter has an incorrect value.
+
+
+      An unknown `type` query parameter on a GET operation returns an object containing an `error` string;
+      otherwise, returns an object containing an `errors` array.
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          oneOf:
+            - $ref: "#/components/schemas/Errors"
+            - $ref: "#/components/schemas/Wrong"
 
   InternalServerError:
     description: >
@@ -1379,7 +1497,7 @@ components:
     content:
       application/json:
         schema:
-          $ref: "#/components/schemas/Wrong"
+          $ref: "#/components/schemas/Errors"
 
  securitySchemes:
   AnalyticsManage:
