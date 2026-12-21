@@ -598,44 +598,43 @@ components:
 
 
           You should URL-encode this parameter to escape any special characters.
-      # The following authentication methods are implemented but not yet supported for general use:
-#       managedIdentity:
-#         type: string
-#         description: >
-#           For Azure Blob links only.
-#           The managed identity ID.
-#           Used for managed identity authentication.
-#           Only available if the application is running on an Azure instance, e.g. an Azure virtual machine.
-#
-#
-#           You should URL-encode this parameter to escape any special characters.
-#       clientId:
-#         type: string
-#         description: >
-#           For Azure Blob links only.
-#           The client ID for the registered application.
-#           Used for Azure Active Directory client secret authentication.
-#
-#
-#           You should URL-encode this parameter to escape any special characters.
-#       tenantId:
-#         type: string
-#         description: >
-#           For Azure Blob links only.
-#           The tenant ID where the registered application is created.
-#           Used for Azure Active Directory client secret authentication.
-#
-#
-#           You should URL-encode this parameter to escape any special characters.
-#       clientSecret:
-#         type: string
-#         description: >
-#           For Azure Blob links only.
-#           The client secret for the registered application.
-#           Used for Azure Active Directory client secret authentication.
-#
-#
-#           You should URL-encode this parameter to escape any special characters.
+      managedIdentity:
+        type: boolean
+        description: >
+          For Azure Blob links only.
+          If set to `true`, the link uses managed identity authentication:
+          the user-assigned managed identity named by `clientId` if that is provided, otherwise the system-assigned one.
+          Only available if the application is running on an Azure instance, e.g. an Azure virtual machine.
+          Cannot be combined with `tenantId` or `clientSecret`.
+      clientId:
+        type: string
+        description: >
+          For Azure Blob links only.
+          The client ID for the registered application, for Microsoft Entra ID (Azure Active Directory) client secret authentication.
+          With `managedIdentity`, the client ID of the user-assigned managed identity to use.
+
+
+          You should URL-encode this parameter to escape any special characters.
+      tenantId:
+        type: string
+        description: >
+          For Azure Blob links only.
+          The tenant ID where the registered application is created.
+          Used for Microsoft Entra ID (Azure Active Directory) client secret authentication, where it is required.
+          Requires `clientId` to also be provided.
+
+
+          You should URL-encode this parameter to escape any special characters.
+      clientSecret:
+        type: string
+        description: >
+          For Azure Blob links only.
+          The client secret for the registered application.
+          Used for Microsoft Entra ID (Azure Active Directory) client secret authentication.
+          Requires `clientId` and `tenantId` to also be provided.
+
+
+          You should URL-encode this parameter to escape any special characters.
       disableSslVerify:
         type: boolean
         description: >
@@ -1130,8 +1129,11 @@ components:
           - accountKey
           - accountName
           - disableSslVerify
+          - clientId
+          - clientSecret
           - endpoint
           - sharedAccessSignature
+          - tenantId
         properties:
           accountKey:
             type: string
@@ -1152,26 +1154,25 @@ components:
               If not set, this property returns `null`.
             x-has-example: true
             example: myAccountName
-          # The following properties are for authentication methods that are implemented but not yet supported for general use:
-#           clientId:
-#             type: string
-#             nullable: true
-#             description: >
-#               The client ID for the registered application.
-#               Used for Azure Active Directory client secret authentication.
-#               If not set, this property returns `null`.
-#             x-has-example: true
-#             example: myClientID
-#           clientSecret:
-#             type: string
-#             nullable: true
-#             description: >
-#               The client secret for the registered application.
-#               Used for Azure Active Directory client secret authentication.
-#               This is redacted for the sake of security.
-#               If not set, this property returns `null`.
-#             x-has-example: true
-#             example: <redacted sensitive entry>
+          clientId:
+            type: string
+            nullable: true
+            description: >
+              The client ID for the registered application, used for Microsoft Entra ID (Azure Active Directory) client secret authentication,
+              or the client ID of the user-assigned managed identity, used for managed identity authentication.
+              If not set, this property returns `null`.
+            x-has-example: true
+            example: myClientID
+          clientSecret:
+            type: string
+            nullable: true
+            description: >
+              The client secret for the registered application.
+              Used for Microsoft Entra ID (Azure Active Directory) client secret authentication.
+              This is redacted for the sake of security.
+              If not set, this property returns `null`.
+            x-has-example: true
+            example: <redacted sensitive entry>
           disableSslVerify:
             type: boolean
             description: >
@@ -1186,16 +1187,13 @@ components:
               If not set, this property returns `null`.
             x-has-example: true
             example: my.endpoint.uri
-          # The following properties are for authentication methods that are implemented but not yet supported for general use:
-#           managedIdentity:
-#             type: string
-#             nullable: true
-#             description: >
-#               The managed identity ID.
-#               Used for managed identity authentication.
-#               If not set, this property returns `null`.
-#             x-has-example: true
-#             example: myManagedIdentityID
+          managedIdentity:
+            type: boolean
+            description: >
+              Whether the link uses managed identity authentication.
+              Omitted when `false`.
+            x-has-example: true
+            example: true
           sharedAccessSignature:
             type: string
             nullable: true
@@ -1206,16 +1204,15 @@ components:
               If not set, this property returns `null`.
             x-has-example: true
             example: <redacted sensitive entry>
-          # The following properties are for authentication methods that are implemented but not yet supported for general use:
-#           tenantId:
-#             type: string
-#             nullable: true
-#             description: >
-#               The tenant ID where the registered application is created.
-#               Used for Azure Active Directory client secret authentication.
-#               If not set, this property returns `null`.
-#             x-has-example: true
-#             example: myTenantID
+          tenantId:
+            type: string
+            nullable: true
+            description: >
+              The tenant ID where the registered application is created.
+              Used for Microsoft Entra ID (Azure Active Directory) client secret authentication.
+              If not set, this property returns `null`.
+            x-has-example: true
+            example: myTenantID
 
   ResponseGCS:
     title: GCS Response
